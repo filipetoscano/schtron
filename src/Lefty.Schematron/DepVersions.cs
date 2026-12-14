@@ -15,5 +15,5 @@ public class DepVersions
     /// <summary>
     /// schxslt2, used for <see cref="OutputFormat.Xslt3" />.
     /// </summary>
-    public const string Schxslt2 = "1.11.2";
+    public const string Schxslt2 = "1.11.4";
 }

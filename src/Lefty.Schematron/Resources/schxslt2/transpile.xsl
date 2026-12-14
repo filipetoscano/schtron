@@ -40,7 +40,7 @@ SOFTWARE.
   <output indent="yes" use-when="$schxslt:debug"/>
 
   <variable name="schxslt:version" as="xs:string"
-                select="if (starts-with('1.11.2', '$')) then 'development' else '1.11.2'"/>
+                select="if (starts-with('1.11.4', '$')) then 'development' else '1.11.4'"/>
 
   <param name="schxslt:phase" as="xs:string" select="'#DEFAULT'">
     <!--
@@ -690,7 +690,11 @@ SOFTWARE.
 
     <alias:template match="{@context}" mode="{$group}" priority="{last() - position()}">
       <alias:param name="Q{{http://dmaus.name/ns/2023/schxslt}}pattern" as="Q{{http://www.w3.org/2001/XMLSchema}}string*" select="()"/>
-      <alias:variable name="Q{{http://dmaus.name/ns/2023/schxslt}}rule-context" as="node()" select="."/>
+      <element name="variable" namespace="http://www.w3.org/1999/XSL/Transform" use-when="not($schxslt:streamable)">
+        <attribute name="name">Q{{http://dmaus.name/ns/2023/schxslt}}rule-context</attribute>
+        <attribute name="as">node()</attribute>
+        <attribute name="select">.</attribute>
+      </element>
       <call-template name="schxslt:fired-rule"/>
       <alias:next-match>
         <alias:with-param name="Q{{http://dmaus.name/ns/2023/schxslt}}pattern" as="Q{{http://www.w3.org/2001/XMLSchema}}string*" select="$Q{{http://dmaus.name/ns/2023/schxslt}}pattern"/>
@@ -703,7 +707,11 @@ SOFTWARE.
 
     <alias:template match="{@context}" mode="{$group}" priority="{last() - position()}">
       <alias:param name="Q{{http://dmaus.name/ns/2023/schxslt}}pattern" as="Q{{http://www.w3.org/2001/XMLSchema}}string*" select="()"/>
-      <alias:variable name="Q{{http://dmaus.name/ns/2023/schxslt}}rule-context" as="node()" select="."/>
+      <element name="variable" namespace="http://www.w3.org/1999/XSL/Transform" use-when="not($schxslt:streamable)">
+        <attribute name="name">Q{{http://dmaus.name/ns/2023/schxslt}}rule-context</attribute>
+        <attribute name="as">node()</attribute>
+        <attribute name="select">.</attribute>
+      </element>
       <alias:choose>
         <alias:when test="'{generate-id(..)}' = $Q{{http://dmaus.name/ns/2023/schxslt}}pattern">
           <element name="svrl:suppressed-rule" use-when="$schxslt:report-suppressed-rule and not($schxslt:compact-report)">
@@ -714,7 +722,9 @@ SOFTWARE.
               <alias:attribute name="document" select="{$schxslt:document-uri-expression}"/>
             </alias:if>
           </element>
-          <alias:next-match/>
+          <alias:next-match>
+            <alias:with-param name="Q{{http://dmaus.name/ns/2023/schxslt}}pattern" as="Q{{http://www.w3.org/2001/XMLSchema}}string*" select="$Q{{http://dmaus.name/ns/2023/schxslt}}pattern"/>
+          </alias:next-match>
         </alias:when>
         <alias:otherwise>
           <call-template name="schxslt:fired-rule"/>
@@ -872,16 +882,12 @@ SOFTWARE.
     </copy>
   </template>
 
-  <template match="sch:name[@path]" as="element(Q{http://www.w3.org/1999/XSL/Transform}for-each)" mode="schxslt:copy-message-content">
-    <param name="assertion" as="element()" tunnel="yes"/>
-    <alias:for-each select="{($assertion/@subject, $assertion/../@subject, '.')[1]}[1]">
-      <alias:value-of select="{@path}"/>
-    </alias:for-each>
+  <template match="sch:name[@path]" as="element(Q{http://www.w3.org/1999/XSL/Transform}value-of)" mode="schxslt:copy-message-content">
+    <alias:value-of select="{@path}"/>
   </template>
 
   <template match="sch:name[not(@path)]" as="element(Q{http://www.w3.org/1999/XSL/Transform}value-of)" mode="schxslt:copy-message-content">
-    <param name="assertion" as="element()" tunnel="yes"/>
-    <alias:value-of select="name({($assertion/@subject, $assertion/../@subject, '.')[1]})"/>
+    <alias:value-of select="name(.)"/>
   </template>
 
   <template match="sch:value-of" as="element(Q{http://www.w3.org/1999/XSL/Transform}for-each)" mode="schxslt:copy-message-content">
@@ -1010,7 +1016,7 @@ SOFTWARE.
     <if test="schxslt:in-scope-language(.) ne schxslt:in-scope-language(ancestor::sch:schema)">
       <attribute name="xml:lang" select="schxslt:in-scope-language(.)"/>
     </if>
-    <if test="not($schxslt:streamable) or exists($schxslt:location-function)">
+    <if test="not($schxslt:streamable)">
       <alias:where-populated>
         <!-- The variable schxslt:rule-context will be available at this part of the validation stylesheet. -->
         <alias:attribute name="location" select="{($schxslt:location-function, 'path')[1]}({($assertion/@subject, $assertion/../@subject, '$Q{http://dmaus.name/ns/2023/schxslt}rule-context')[1]})"/>
