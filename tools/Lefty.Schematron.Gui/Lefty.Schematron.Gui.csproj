@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.11" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,7 +38,7 @@
     </ItemGroup>
 
     <PropertyGroup>
-      <_SaxonVersion>@(_SaxonAsset->'%(NuGetPackageVersion)'->Distinct())</_SaxonVersion>
+      <_SaxonVersion>@(_SaxonAsset-&gt;'%(NuGetPackageVersion)'-&gt;Distinct())</_SaxonVersion>
       <_SaxonLicense>$(NuGetPackageRoot)saxoncs-he/$(_SaxonVersion)/LICENSE.txt</_SaxonLicense>
     </PropertyGroup>
 
