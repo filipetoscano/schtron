@@ -25,4 +25,29 @@
     <None Include="icon.ico" />
   </ItemGroup>
 
+  <!--
+    SaxonCS-HE is MPL-2.0, and its DLL ships in the publish output (and so in
+    the release zip): its licence ships beside it. The path is taken from the
+    version NuGet actually resolved, never hard-coded, so a package upgrade
+    cannot leave a stale licence behind. Named after the package, so it is not
+    mistaken for schtron's own licence.
+  -->
+  <Target Name="PublishSaxonLicense" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_SaxonAsset Include="@(RuntimeCopyLocalItems)" Condition=" '%(RuntimeCopyLocalItems.NuGetPackageId)' == 'SaxonCS-HE' " />
+    </ItemGroup>
+
+    <PropertyGroup>
+      <_SaxonVersion>@(_SaxonAsset->'%(NuGetPackageVersion)'->Distinct())</_SaxonVersion>
+      <_SaxonLicense>$(NuGetPackageRoot)saxoncs-he/$(_SaxonVersion)/LICENSE.txt</_SaxonLicense>
+    </PropertyGroup>
+
+    <Error Condition=" '$(_SaxonVersion)' == '' " Text="SaxonCS-HE is not among the resolved runtime assets, so its licence cannot be published." />
+    <Error Condition=" !Exists('$(_SaxonLicense)') " Text="SaxonCS-HE licence not found at '$(_SaxonLicense)'." />
+
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(_SaxonLicense)" RelativePath="SaxonCS-HE-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
 </Project>

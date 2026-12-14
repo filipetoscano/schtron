@@ -1,22 +1,20 @@
-using javax.xml.transform;
 using Lefty.Schematron.Saxon;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using net.liberty_development.SaxonHE12s9apiExtensions;
-using net.sf.saxon.s9api;
+using Saxon.Api;
 
 namespace Lefty.Schematron;
 
 /// <summary>
-/// Every call into Saxon goes through here, which is what keeps its Java
-/// exception types from reaching a caller, and what makes the compiled
-/// schxslt pipelines shareable.
+/// Every call into Saxon goes through here, which is what keeps its exception
+/// types from reaching a caller, and what makes the compiled schxslt
+/// pipelines shareable.
 /// </summary>
 internal static class Xslt
 {
     /*
      * XsltExecutable is immutable and safe to share between threads -- it is
-     * the per-run transformer from load30() that is not. Compiling schxslt
+     * the per-run transformer from Load30() that is not. Compiling schxslt
      * dominates the cost of a transform, so the two pipelines are compiled at
      * most once for the lifetime of the process.
      */
@@ -38,13 +36,13 @@ internal static class Xslt
 
         try
         {
-            return Apply( schema.AsSource(), pipeline, reporter );
+            return Apply( schema, pipeline, reporter );
         }
         catch ( Exception ex ) when ( ex is not SchematronException )
         {
             throw new SchematronCompilationException( "The Schematron schema could not be compiled to an XSL transform.", ex )
             {
-                Diagnostics = reporter.Diagnostics,
+                Diagnostics = reporter.Complete( ex ),
             };
         }
     }
@@ -60,16 +58,18 @@ internal static class Xslt
         try
         {
             var processor = new Processor();
-            var compiler = processor.newXsltCompiler();
-            compiler.setErrorReporter( reporter );
+            var compiler = processor.NewXsltCompiler();
+            compiler.ErrorReporter = reporter.Report;
 
-            return compiler.compile( xslt.AsSource() );
+            using var reader = new StringReader( xslt );
+
+            return compiler.Compile( reader );
         }
         catch ( Exception ex ) when ( ex is not SchematronException )
         {
             throw new SchematronCompilationException( "The XSL transform could not be compiled.", ex )
             {
-                Diagnostics = reporter.Diagnostics,
+                Diagnostics = reporter.Complete( ex ),
             };
         }
     }
@@ -84,13 +84,13 @@ internal static class Xslt
 
         try
         {
-            return Apply( document.AsSource(), xslt, reporter );
+            return Apply( document, xslt, reporter );
         }
         catch ( Exception ex ) when ( ex is not SchematronException )
         {
             throw new SchematronEvaluationException( "The document could not be evaluated against the transform.", ex )
             {
-                Diagnostics = reporter.Diagnostics,
+                Diagnostics = reporter.Complete( ex ),
             };
         }
     }
@@ -101,31 +101,22 @@ internal static class Xslt
     /// </summary>
     private static XsltExecutable Pipeline( string folder, string entryPoint )
     {
-        var resolver = new ResxResourceResolver();
-        var uri = "resx://Lefty.Schematron/" + folder + "/" + entryPoint;
+        var uri = new Uri( "resx://Lefty.Schematron/" + folder + "/" + entryPoint );
 
-        var src = resolver.resolve( new net.sf.saxon.lib.ResourceRequest()
-        {
-            uri = uri,
-            baseUri = uri,
-            relativeUri = "./" + entryPoint,
-            entityName = "",
-            nature = "",
-            publicId = "",
-            purpose = "",
-            requestedEncoding = "utf-8",
-            streamable = false,
-            uriIsNamespace = false,
-        } );
-
-        if ( src == null )
-            throw new SchematronCompilationException( $"The embedded schxslt pipeline '{folder}/{entryPoint}' could not be resolved." );
+        using var src = ResxResourceResolver.Open( uri )
+            ?? throw new SchematronCompilationException( $"The embedded schxslt pipeline '{folder}/{entryPoint}' could not be resolved." );
 
         try
         {
             var processor = new Processor();
-            var compiler = processor.newXsltCompiler();
-            compiler.setResourceResolver( resolver );
+            var compiler = processor.NewXsltCompiler();
+
+            /*
+             * The entry point's resx:// base URI is what its xsl:import and
+             * xsl:include resolve against, and the resolver is what turns the
+             * result back into an embedded resource.
+             */
+            compiler.StylesheetModuleResolver = ResxResourceResolver.Resolve;
 
             /*
              * The pipelines are embedded and compiled once, so there is no
@@ -133,9 +124,9 @@ internal static class Xslt
              * one failing is a packaging fault, and the exception below says
              * so plainly.
              */
-            compiler.setErrorReporter( new LoggingErrorReporter( NullLogger.Instance ) );
+            compiler.ErrorReporter = new LoggingErrorReporter( NullLogger.Instance ).Report;
 
-            return compiler.compile( src );
+            return compiler.Compile( src, uri );
         }
         catch ( Exception ex ) when ( ex is not SchematronException )
         {
@@ -145,26 +136,26 @@ internal static class Xslt
 
 
     /// <summary>
-    /// Applies a transform to a source, serializing the result.
+    /// Applies a transform to a document held as text, serializing the result.
     /// </summary>
-    private static string Apply( Source src, XsltExecutable xslt, LoggingErrorReporter reporter )
+    private static string Apply( string document, XsltExecutable xslt, LoggingErrorReporter reporter )
     {
-        var transformer = xslt.load30();
+        var transformer = xslt.Load30();
 
         /*
          * The transformer reports separately from the compiler: a schema whose
          * sch:include cannot be found fails here, at run time, and would go to
          * the console rather than to the caller's log without this.
          */
-        transformer.setErrorReporter( reporter );
+        transformer.ErrorReporter = reporter.Report;
 
-        using ( var jsw = new java.io.StringWriter() )
-        {
-            var serializer = xslt.getProcessor().newSerializer( jsw );
+        using var input = new StringReader( document );
+        using var output = new StringWriter();
 
-            transformer.applyTemplates( src, serializer );
+        var serializer = xslt.Processor.NewSerializer( output );
 
-            return jsw.toString();
-        }
+        transformer.ApplyTemplates( input, serializer );
+
+        return output.ToString();
     }
 }

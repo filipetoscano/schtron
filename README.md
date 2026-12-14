@@ -94,10 +94,15 @@ Licensing
 
 The present software is available under [MIT](https://opensource.org/licenses/MIT).
 
-This software would not be possible without the following two libraries:
+This software would not be possible without the following libraries:
 
 * [schxslt1](https://codeberg.org/SchXslt/schxslt) is Copyright (c) David Maus (MIT License) 
 * [schxslt2](https://codeberg.org/SchXslt/schxslt2) is Copyright (c) David Maus (MIT License)
+* [SaxonCS-HE](https://www.nuget.org/packages/SaxonCS-HE) is Copyright (c) Saxonica Ltd
+  ([Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/2.0/)). It is
+  the XSLT engine, and is redistributed unmodified; see
+  [Saxonica's .NET downloads](https://www.saxonica.com/html/download/dotnet.html)
+  for how to obtain it.
 
 The source code for the above XSL transforms are bundled into the 
 `Lefty.Schematron` assembly as embedded resources.

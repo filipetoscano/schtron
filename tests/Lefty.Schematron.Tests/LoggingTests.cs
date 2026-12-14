@@ -43,10 +43,10 @@ public class LoggingTests
         var sut = new SchematronService( Sch.Options(), logger );
 
         Assert.Throws<SchematronCompilationException>(
-            () => sut.Load( Sch.Utf8( "not xslt at all" ) ) );
+            () => sut.Load( Sch.Utf8( BadXPath ) ) );
 
-        // the detail worth keeping is Saxon's code, which is what the docs index
-        Assert.Contains( logger.Entries, x => x.Message.Contains( "SXXP" ) );
+        // the detail worth keeping is the error code, which is what the specs index
+        Assert.Contains( logger.Entries, x => x.Message.Contains( "XPST0003" ) && x.Message.Contains( "(line 2," ) );
     }
 
 
@@ -75,11 +75,42 @@ public class LoggingTests
         var sut = new SchematronService( Sch.Options() );
 
         var ex = Assert.Throws<SchematronCompilationException>(
-            () => sut.Load( Sch.Utf8( "not xslt at all" ) ) );
+            () => sut.Load( Sch.Utf8( BadXPath ) ) );
 
         Assert.NotEmpty( ex.Diagnostics );
-        Assert.Contains( ex.Diagnostics, x => x.Contains( "SXXP" ) );
+        Assert.Contains( ex.Diagnostics, x => x.Contains( "XPST0003" ) );
     }
+
+
+    [Theory]
+    [InlineData( "transform" )]
+    [InlineData( "document" )]
+    public void Diagnostics_CarryTheParsersExplanation_WhenXmlDoesNotParse( string which )
+    {
+        /*
+         * Saxon hands the reporter a bare "Error reported by XML parser:" and
+         * keeps the parser's own words for the exception it throws, so it is
+         * on the library to put the two back together.
+         */
+        var sut = new SchematronService( Sch.Options() );
+
+        SchematronException ex = which == "transform"
+            ? Assert.Throws<SchematronCompilationException>( () => sut.Load( Sch.Utf8( "not xslt at all" ) ) )
+            : Assert.Throws<SchematronEvaluationException>( () => sut.Compile( Sch.Schema( """<assert test="true()">ok</assert>""" ) ).Evaluate( Sch.Utf8( "<doc>" ) ) );
+
+        Assert.Contains( ex.Diagnostics, x => x.StartsWith( "Error reported by XML parser: " ) && x.Contains( "Line 1, position" ) );
+    }
+
+
+    /// <summary>
+    /// A well-formed stylesheet with a syntax error in an XPath expression,
+    /// which fails compilation with the standard XPST0003.
+    /// </summary>
+    private const string BadXPath = """
+        <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0">
+          <xsl:template match="/"><xsl:value-of select="1 +" /></xsl:template>
+        </xsl:stylesheet>
+        """;
 
 
     [Fact]

@@ -1,7 +1,7 @@
 namespace Lefty.Schematron.Tests;
 
 /// <summary>
-/// The library wraps Saxon, which is Java reached through IKVM. These pin the
+/// The library wraps Saxon (SaxonCS-HE). These pin the
 /// boundary: a caller sees this library's exception types, never Saxon's.
 /// </summary>
 public class ExceptionTests
@@ -72,8 +72,8 @@ public class ExceptionTests
     public void NoSaxonTypeEscapes_ThroughThePublicApi()
     {
         /*
-         * The failure this guards against is a Java exception reaching a
-         * caller who would have to reference net.sf.saxon to catch it.
+         * The failure this guards against is a Saxon exception reaching a
+         * caller who would have to reference Saxon.Api to catch it.
          */
         var sut = Sch.Service();
 
@@ -81,6 +81,50 @@ public class ExceptionTests
 
         Assert.NotNull( thrown );
         Assert.DoesNotContain( "saxon", thrown.GetType().FullName!, StringComparison.OrdinalIgnoreCase );
-        Assert.DoesNotContain( "java", thrown.GetType().FullName!, StringComparison.OrdinalIgnoreCase );
+    }
+
+
+    [Fact]
+    public void NoSaxonTypeAppears_InThePublicApiSurface()
+    {
+        /*
+         * Saxon's compile-time assets do not flow to consumers, so a public
+         * signature naming one of its types would not even be usable. Every
+         * exported type, its base types and its public members are checked.
+         */
+        var saxon = typeof( SchematronService ).Assembly
+            .GetReferencedAssemblies()
+            .Where( x => x.Name!.StartsWith( "SaxonCS", StringComparison.OrdinalIgnoreCase ) )
+            .Select( x => x.Name )
+            .ToHashSet();
+
+        Assert.NotEmpty( saxon );
+
+        bool IsSaxon( Type t ) => saxon.Contains( t.Assembly.GetName().Name );
+
+        var leaks = new List<string>();
+
+        foreach ( var type in typeof( SchematronService ).Assembly.GetExportedTypes() )
+        {
+            foreach ( var t in type.GetInterfaces().Append( type.BaseType ).OfType<Type>() )
+                if ( IsSaxon( t ) ) leaks.Add( $"{type.Name} : {t.FullName}" );
+
+            foreach ( var m in type.GetMembers( System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static ) )
+            {
+                var types = m switch
+                {
+                    System.Reflection.MethodBase mb => mb.GetParameters().Select( p => p.ParameterType )
+                        .Append( ( mb as System.Reflection.MethodInfo )?.ReturnType ),
+                    System.Reflection.PropertyInfo pi => [ pi.PropertyType ],
+                    System.Reflection.FieldInfo fi => [ fi.FieldType ],
+                    _ => [],
+                };
+
+                foreach ( var t in types.OfType<Type>() )
+                    if ( IsSaxon( t ) ) leaks.Add( $"{type.Name}.{m.Name} : {t.FullName}" );
+            }
+        }
+
+        Assert.Empty( leaks );
     }
 }

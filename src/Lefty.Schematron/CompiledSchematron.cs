@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using net.sf.saxon.s9api;
+using Saxon.Api;
 
 namespace Lefty.Schematron;
 

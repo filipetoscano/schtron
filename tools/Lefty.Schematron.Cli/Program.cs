@@ -142,8 +142,7 @@ public class Program
              * is bad input rather than a defect: it earns an error line too.
              *
              * What the engine reported is preferred over its exception chain,
-             * which says the same thing in Java's terms and only for whichever
-             * fault happened to stop it.
+             * which says less and only for whichever fault happened to stop it.
              */
             AnsiConsole.MarkupLineInterpolated( $"[red]err[/]: {ex.Message}" );
 
