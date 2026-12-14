@@ -12,6 +12,28 @@
     <ApplicationIcon>icon.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!--
+    Package pruning drops packages a shared framework already provides, and
+    learns which from the targeting packs installed with the SDK. On Windows
+    that includes Microsoft.WindowsDesktop.App's, which lists the packages
+    below (all wanted, directly or not, by SaxonCS-HE); on Linux, where CI
+    builds this project under EnableWindowsTargeting, that pack is not
+    installed and nothing of the desktop framework is pruned. The lock file
+    would then be valid on one OS only, and 'restore locked-mode' would fail
+    on the other.
+
+    So these are never pruned, on any OS. Pruning as a whole stays on:
+    turning it off drags back old dependency chains, with known-vulnerable
+    packages (System.Private.Uri 4.3.0) among them. Should another desktop
+    framework package reach the graph, CI fails with NU1102 for it, and it
+    belongs in this list.
+  -->
+  <Target Name="KeepDesktopFrameworkPackages" AfterTargets="AddPrunePackageReferences">
+    <ItemGroup>
+      <PrunePackageReference Remove="System.Security.Cryptography.Xml;System.Security.Cryptography.Pkcs;System.IO.Packaging" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
   </ItemGroup>
